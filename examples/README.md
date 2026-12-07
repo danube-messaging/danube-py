@@ -324,6 +324,14 @@ python examples/schema_evolution.py
 # Reliable dispatch
 python examples/reliable_dispatch_producer.py
 python examples/reliable_dispatch_consumer.py
+
+# Key-Shared routing & filtering
+python examples/key_shared_producer.py
+python examples/key_shared_consumer.py
+python examples/key_shared_filtered_consumer.py
+
+# Request-reply pattern
+python examples/request_reply.py
 ```
 
 ### Recommended Learning Path

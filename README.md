@@ -9,8 +9,9 @@ The Python async client library for interacting with Danube Messaging Broker pla
 ### 📤 Producer Capabilities
 
 - **Basic Messaging** - Send messages with byte payloads
-- **Partitioned Topics** - Distribute messages across multiple partitions for horizontal scaling
-- **Reliable Dispatch** - Guaranteed message delivery with persistence (WAL + cloud storage)
+- **Partitioned Topics** - Distribute messages across multiple partitions (auto-discovered or fixed via `with_partitions`)
+- **Reliable Dispatch** - Guaranteed message delivery with persistence (`with_reliable_dispatch()`)
+- **Request-Reply** - Built-in `client.request_reply(...)` helper using `x-danube-correlation-id` and `x-danube-reply-to`
 - **Schema Integration** - Type-safe messaging with automatic validation (Bytes, String, Number, Avro, JSON Schema, Protobuf)
 
 ### 📥 Consumer Capabilities
@@ -21,21 +22,25 @@ The Python async client library for interacting with Danube Messaging Broker pla
   - **Failover** - High availability with automatic standby promotion
   - **Key-Shared** - Per-key ordering with multi-consumer parallelism; messages with the same routing key always go to the same consumer
 - **Key Filtering** - In Key-Shared mode, subscribe to a subset of routing keys with glob patterns
-- **Message Acknowledgment** - Reliable message processing with at-least-once delivery
+- **Initial Position** - Start new subscriptions at `InitialPosition.LATEST` (default) or `InitialPosition.EARLIEST` (retained history on reliable topics)
+- **Message Acknowledgment** - Reliable delivery with `ack`, `nack`, and `delivery_count` tracking
+- **Graceful Close** - `consumer.close()` notifies the broker (`CloseConsumer`) for instant exclusive/failover handoff
+- **Long-Running Task & Agent Primitives** - Visibility lease extension (`extend_lease`), progress checkpoints (`report_progress`), task-tree cancellation (`cancel_task_tree`), and `x-danube-*` attribute helpers
 - **Partitioned Consumption** - Automatic handling of messages from all partitions
 
 ### 🔐 Schema Registry
 
-- **Schema Management** - Register, version, and retrieve schemas (JSON Schema, Avro, Protobuf)
+- **Schema Management** - Register, list (`list_subjects`), version, and retrieve schemas (JSON Schema, Avro, Protobuf)
 - **Compatibility Checking** - Validate schema evolution (Backward, Forward, Full, None modes)
 - **Type Safety** - Automatic validation against registered schemas
 - **Schema Evolution** - Safe schema updates with compatibility enforcement
 
 ### 🏗️ Client Features
 
-- **Async/Await** - Built on `asyncio` and `grpc.aio` for efficient async I/O
-- **Connection Pooling** - Shared connection management across producers/consumers
-- **Automatic Reconnection** - Resilient connection handling with retry logic
+- **Async/Await & Context Managers** - Built on `asyncio` and `grpc.aio` (`async with client/producer/consumer`)
+- **Connection Pooling & Channel Helpers** - Shared gRPC channels plus `resolve_topic_broker`, `get_broker_channel`, and `get_service_channel`
+- **JWT Auth & Internal Broker Header** - Static/dynamic JWT tokens plus `with_internal_broker`
+- **Automatic Reconnection** - Resilient connection handling with exponential backoff + jitter
 - **Topic Namespaces** - Organize topics with namespace structure (`/namespace/topic-name`)
 
 ## Installation
@@ -106,7 +111,7 @@ producer = (
     client.new_producer()
     .with_topic(topic)
     .with_name(producer_name)
-    .with_dispatch_strategy(DispatchStrategy.RELIABLE)
+    .with_reliable_dispatch()
     .build()
 )
 ```
@@ -220,6 +225,7 @@ Browse the [examples directory](https://github.com/danube-messaging/danube-py/tr
 - **[reliable_dispatch](examples/reliable_dispatch_producer.py)** — at-least-once delivery with acks
 - **[partitions](examples/partitions_producer.py)** — partitioned topic
 - **[key_shared](examples/key_shared_producer.py)** — Key-Shared routing, filtering, and producer with routing keys
+- **[request_reply](examples/request_reply.py)** — request-reply correlation workflow
 - **[json_producer](examples/json_producer.py)** / **[avro_producer](examples/avro_producer.py)** — schema registry integration
 - **[schema_evolution](examples/schema_evolution.py)** — schema versioning and compatibility
 
@@ -242,9 +248,9 @@ docker compose up -d
 # 3. Wait for the broker to be healthy
 docker compose ps
 
-# 4. Run the integration tests from the repository root
+# 4. Run unit and integration tests from the repository root
 cd ..
-pytest integration_tests/ -v --timeout=120
+pytest tests/ integration_tests/ -v --timeout=120
 
 # 5. Stop the cluster when done
 cd docker/

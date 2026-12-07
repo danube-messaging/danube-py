@@ -100,6 +100,11 @@ class TopicProducer:
 
         self.producer_id = resp.producer_id
 
+        if self._health_task is not None:
+            self._health_task.cancel()
+            self._health_task = None
+        self.stop_event.clear()
+
         self._health_task = await self.client.health_check_service.start_health_check(
             self.connect_url,
             self.broker_addr,

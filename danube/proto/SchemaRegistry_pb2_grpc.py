@@ -5,7 +5,7 @@ import warnings
 
 from danube.proto import SchemaRegistry_pb2 as SchemaRegistry__pb2
 
-GRPC_GENERATED_VERSION = '1.78.0'
+GRPC_GENERATED_VERSION = '1.86.0'
 GRPC_VERSION = grpc.__version__
 _version_not_supported = False
 
@@ -25,7 +25,7 @@ if _version_not_supported:
     )
 
 
-class SchemaRegistryStub(object):
+class SchemaRegistryStub:
     """Schema Registry Service for managing schemas across the Danube cluster
     """
 
@@ -85,9 +85,14 @@ class SchemaRegistryStub(object):
                 request_serializer=SchemaRegistry__pb2.GetTopicSchemaConfigRequest.SerializeToString,
                 response_deserializer=SchemaRegistry__pb2.GetTopicSchemaConfigResponse.FromString,
                 _registered_method=True)
+        self.ListSubjects = channel.unary_unary(
+                '/danube_schema.SchemaRegistry/ListSubjects',
+                request_serializer=SchemaRegistry__pb2.ListSubjectsRequest.SerializeToString,
+                response_deserializer=SchemaRegistry__pb2.ListSubjectsResponse.FromString,
+                _registered_method=True)
 
 
-class SchemaRegistryServicer(object):
+class SchemaRegistryServicer:
     """Schema Registry Service for managing schemas across the Danube cluster
     """
 
@@ -164,6 +169,13 @@ class SchemaRegistryServicer(object):
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def ListSubjects(self, request, context):
+        """List all registered schema subjects
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_SchemaRegistryServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -217,6 +229,11 @@ def add_SchemaRegistryServicer_to_server(servicer, server):
                     request_deserializer=SchemaRegistry__pb2.GetTopicSchemaConfigRequest.FromString,
                     response_serializer=SchemaRegistry__pb2.GetTopicSchemaConfigResponse.SerializeToString,
             ),
+            'ListSubjects': grpc.unary_unary_rpc_method_handler(
+                    servicer.ListSubjects,
+                    request_deserializer=SchemaRegistry__pb2.ListSubjectsRequest.FromString,
+                    response_serializer=SchemaRegistry__pb2.ListSubjectsResponse.SerializeToString,
+            ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
             'danube_schema.SchemaRegistry', rpc_method_handlers)
@@ -225,7 +242,7 @@ def add_SchemaRegistryServicer_to_server(servicer, server):
 
 
  # This class is part of an EXPERIMENTAL API.
-class SchemaRegistry(object):
+class SchemaRegistry:
     """Schema Registry Service for managing schemas across the Danube cluster
     """
 
@@ -489,6 +506,33 @@ class SchemaRegistry(object):
             '/danube_schema.SchemaRegistry/GetTopicSchemaConfig',
             SchemaRegistry__pb2.GetTopicSchemaConfigRequest.SerializeToString,
             SchemaRegistry__pb2.GetTopicSchemaConfigResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def ListSubjects(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/danube_schema.SchemaRegistry/ListSubjects',
+            SchemaRegistry__pb2.ListSubjectsRequest.SerializeToString,
+            SchemaRegistry__pb2.ListSubjectsResponse.FromString,
             options,
             channel_credentials,
             insecure,

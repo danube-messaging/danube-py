@@ -34,12 +34,12 @@ class RetryManager:
         return False
 
     def calculate_backoff(self, attempt: int) -> float:
-        """Return backoff duration in seconds with jitter."""
-        linear = self.base_backoff_ms * (attempt + 1)
-        if linear > self.max_backoff_ms:
-            linear = self.max_backoff_ms
-        low = max(linear // 2, 1)
-        jitter_ms = random.randint(low, linear)
+        """Return exponential backoff duration in seconds with 50-100% jitter."""
+        shift = min(max(attempt, 0), 16)
+        exp_ms = min(self.base_backoff_ms * (1 << shift), self.max_backoff_ms)
+        low = max(exp_ms // 2, 1)
+        upper = max(low, exp_ms)
+        jitter_ms = random.randint(low, upper)
         return jitter_ms / 1000.0
 
 

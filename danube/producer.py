@@ -50,10 +50,35 @@ class Producer:
         self._message_router: Optional[MessageRouter] = None
         self._lock = asyncio.Lock()
 
+    async def __aenter__(self) -> Producer:
+        return self
+
+    async def __aexit__(self, exc_type, exc, tb) -> None:
+        await self.close()
+
     async def create(self) -> None:
         """Create the producer and register with the broker(s)."""
         async with self._lock:
             if self._partitions == 0:
+                discovered: list[str] = []
+                try:
+                    discovered = await self._client.lookup_service.topic_partitions(
+                        self._client.uri, self._topic_name
+                    )
+                except Exception:
+                    discovered = []
+
+                if len(discovered) > 1 or (len(discovered) == 1 and "-part-" in discovered[0]):
+                    targets = discovered
+                    self._partitions = len(targets)
+                    self._message_router = MessageRouter(self._partitions)
+                else:
+                    targets = [self._topic_name]
+            else:
+                targets = [f"{self._topic_name}-part-{pid}" for pid in range(self._partitions)]
+                self._message_router = MessageRouter(self._partitions)
+
+            if len(targets) == 1 and targets[0] == self._topic_name:
                 tp = TopicProducer(
                     client=self._client,
                     topic=self._topic_name,
@@ -67,10 +92,8 @@ class Producer:
                 await tp.create()
                 self._producers = [tp]
             else:
-                self._message_router = MessageRouter(self._partitions)
                 tasks = []
-                for pid in range(self._partitions):
-                    topic = f"{self._topic_name}-part-{pid}"
+                for pid, topic in enumerate(targets):
                     name = f"{self._producer_name}-{pid}"
                     tp = TopicProducer(
                         client=self._client,
@@ -84,7 +107,8 @@ class Producer:
                     )
                     tasks.append((pid, tp))
 
-                producers: list[Optional[TopicProducer]] = [None] * self._partitions
+                producers: list[Optional[TopicProducer]] = [None] * len(targets)
+
                 async def _create_one(idx: int, tp: TopicProducer):
                     await tp.create()
                     producers[idx] = tp
@@ -100,32 +124,7 @@ class Producer:
             if partition_id >= len(self._producers):
                 raise DanubeError("partition ID out of range")
 
-            retry_manager = RetryManager(
-                self._options.max_retries,
-                self._options.base_backoff_ms,
-                self._options.max_backoff_ms,
-            )
-            attempts = 0
-
-        # Release lock for the actual send + retry loop
-        while True:
-            try:
-                return await self._producers[partition_id].send(data, attributes)
-            except UnrecoverableError:
-                await self._recreate_producer(partition_id)
-                attempts = 0
-                continue
-            except Exception as err:
-                if retry_manager.is_retryable(err):
-                    attempts += 1
-                    if attempts > retry_manager.max_retries:
-                        await self._lookup_and_recreate(partition_id, err)
-                        attempts = 0
-                        continue
-                    backoff = retry_manager.calculate_backoff(attempts - 1)
-                    await asyncio.sleep(backoff)
-                    continue
-                raise
+        return await self._send_internal(partition_id, data, attributes, None)
 
     def _select_partition(self) -> int:
         if self._partitions > 0 and self._message_router is not None:
@@ -163,17 +162,30 @@ class Producer:
             if partition_id >= len(self._producers):
                 raise DanubeError("partition ID out of range")
 
-            retry_manager = RetryManager(
-                self._options.max_retries,
-                self._options.base_backoff_ms,
-                self._options.max_backoff_ms,
-            )
-            attempts = 0
+        return await self._send_internal(partition_id, data, attributes, routing_key)
+
+    async def _send_internal(
+        self,
+        partition_id: int,
+        data: bytes,
+        attributes: Optional[dict[str, str]],
+        routing_key: Optional[str],
+    ) -> int:
+        retry_manager = RetryManager(
+            self._options.max_retries,
+            self._options.base_backoff_ms,
+            self._options.max_backoff_ms,
+        )
+        attempts = 0
+        recovered = False
 
         while True:
             try:
                 return await self._producers[partition_id].send(data, attributes, routing_key)
             except UnrecoverableError:
+                if recovered:
+                    raise
+                recovered = True
                 await self._recreate_producer(partition_id)
                 attempts = 0
                 continue
@@ -181,6 +193,9 @@ class Producer:
                 if retry_manager.is_retryable(err):
                     attempts += 1
                     if attempts > retry_manager.max_retries:
+                        if recovered:
+                            raise
+                        recovered = True
                         await self._lookup_and_recreate(partition_id, err)
                         attempts = 0
                         continue
@@ -252,6 +267,11 @@ class ProducerBuilder:
 
     def with_dispatch_strategy(self, strategy: DispatchStrategy) -> ProducerBuilder:
         self._dispatch_strategy = strategy
+        return self
+
+    def with_reliable_dispatch(self) -> ProducerBuilder:
+        """Enable reliable dispatch (WAL + durable storage) for this producer."""
+        self._dispatch_strategy = DispatchStrategy.RELIABLE
         return self
 
     def with_partitions(self, partitions: int) -> ProducerBuilder:
