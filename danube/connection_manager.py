@@ -81,3 +81,11 @@ class ConnectionManager:
             return grpc.aio.secure_channel(target, creds)
         else:
             return grpc.aio.insecure_channel(target)
+
+    async def close(self) -> None:
+        """Close all cached gRPC channels."""
+        async with self._lock:
+            connections = list(self._connections.values())
+            self._connections.clear()
+        for conn in connections:
+            await conn.channel.close()

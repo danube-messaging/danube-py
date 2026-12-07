@@ -1,6 +1,6 @@
 # Danube Test Cluster
 
-Minimal single-broker setup for running integration tests locally.
+Minimal single-broker setup (`ghcr.io/danube-messaging/danube:latest`, `v0.19+`) for running integration tests locally without external config files.
 
 ## Prerequisites
 
@@ -24,7 +24,7 @@ docker compose ps
 ## Run Integration Tests
 
 ```bash
-# From the repository root (with venv activated)
+# From the repository root (with .venv activated)
 pytest integration_tests/ -v
 ```
 
@@ -42,7 +42,7 @@ docker compose down -v   # -v removes volumes for a fresh start
 
 ## Architecture
 
-- **Embedded Raft metadata store** — no external dependency required
-- **Single broker** — gRPC on port 6650, admin on 50051
-- No TLS, no auth, filesystem backend
+- **Single-node `danube up cluster --single-node`** — zero YAML config needed
+- **Ports** — broker gRPC + Schema Registry on `6650`, Prometheus metrics on `9040`
+- No TLS, no auth, local `/danube-data` volume storage
 - Broker advertises as `127.0.0.1:6650` so topic lookups resolve from the host

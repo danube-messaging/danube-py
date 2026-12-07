@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Optional
 
 from danube.proto import SchemaRegistry_pb2, SchemaRegistry_pb2_grpc
-from danube.schema import SchemaInfo, SchemaType, CompatibilityMode
+from danube.schema import SchemaInfo, SchemaType, CompatibilityMode, SubjectSummary
 
 if TYPE_CHECKING:
     from danube.auth_service import AuthService
@@ -136,6 +136,25 @@ class SchemaRegistryClient:
             SchemaRegistry_pb2.GetTopicSchemaConfigRequest(topic_name=topic_name),
             metadata=metadata,
         )
+
+    async def list_subjects(self) -> list[SubjectSummary]:
+        """List all registered schema subjects in the registry."""
+        metadata, stub = await self._prepare(self._uri)
+        resp = await stub.ListSubjects(
+            SchemaRegistry_pb2.ListSubjectsRequest(),
+            metadata=metadata,
+        )
+        return [
+            SubjectSummary(
+                subject=s.subject,
+                schema_type=s.schema_type,
+                latest_version=s.latest_version,
+                compatibility_mode=s.compatibility_mode,
+                schema_id=s.schema_id,
+                tags=list(s.tags),
+            )
+            for s in resp.subjects
+        ]
 
 
 class SchemaRegistrationBuilder:

@@ -48,15 +48,15 @@ class HealthCheckService:
                     metadata = await self._auth_service.attach_token_if_needed(connect_url)
                     metadata = insert_proxy_header(metadata, broker_addr, proxy)
 
-                    response = await stub.HealthCheck(request, metadata=metadata)
+                    response = await stub.HealthCheck(request, metadata=metadata, timeout=5.0)
                     if response.status == DanubeApi_pb2.HealthCheckResponse.CLOSE:
-                        stop_event.set()
+                        if not stop_event.is_set():
+                            stop_event.set()
                         return
                 except asyncio.CancelledError:
                     return
                 except Exception as exc:
-                    logger.debug("health check error: %s", exc)
-                    return
+                    logger.debug("health check error (retrying): %s", exc)
 
                 try:
                     await asyncio.sleep(HEALTH_CHECK_INTERVAL_SECS)

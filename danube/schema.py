@@ -56,3 +56,13 @@ class SchemaInfo:
 
     def schema_definition_as_string(self) -> str:
         return self.schema_definition.decode("utf-8")
+
+
+@dataclass
+class SubjectSummary:
+    subject: str
+    schema_type: str
+    latest_version: int
+    compatibility_mode: str
+    schema_id: int
+    tags: list[str]

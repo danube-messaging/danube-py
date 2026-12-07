@@ -28,6 +28,12 @@ class SubType(IntEnum):
     KEY_SHARED = 3
 
 
+class InitialPosition(IntEnum):
+    """Where a new subscription starts reading messages."""
+    LATEST = 0
+    EARLIEST = 1
+
+
 @dataclass
 class ConsumerOptions:
     """Retry configuration for consumers."""
@@ -48,6 +54,7 @@ class Consumer:
         subscription_type: SubType,
         options: ConsumerOptions,
         key_filters: Optional[list[str]] = None,
+        initial_position: InitialPosition = InitialPosition.LATEST,
     ) -> None:
         self._client = client
         self._topic_name = topic_name
@@ -56,9 +63,16 @@ class Consumer:
         self._subscription_type = subscription_type
         self._options = options
         self._key_filters = key_filters or []
+        self._initial_position = initial_position
         self._consumers: dict[str, TopicConsumer] = {}
         self._shutdown = asyncio.Event()
         self._tasks: list[asyncio.Task] = []
+
+    async def __aenter__(self) -> Consumer:
+        return self
+
+    async def __aexit__(self, exc_type, exc, tb) -> None:
+        await self.close()
 
     async def subscribe(self) -> None:
         """Subscribe to all partitions of the topic."""
@@ -74,6 +88,7 @@ class Consumer:
                 subscription=self._subscription,
                 subscription_type=int(self._subscription_type),
                 key_filters=self._key_filters,
+                initial_position=int(self._initial_position),
                 max_retries=self._options.max_retries,
                 base_backoff_ms=self._options.base_backoff_ms,
                 max_backoff_ms=self._options.max_backoff_ms,
@@ -128,14 +143,58 @@ class Consumer:
                 message.request_id, message.msg_id, self._subscription, delay_ms, reason
             )
 
+    async def extend_lease(
+        self,
+        message: DanubeApi_pb2.StreamMessage,
+        extension_ms: int,
+    ) -> DanubeApi_pb2.ExtendVisibilityResponse:
+        """Extend the ack visibility deadline for an in-flight message."""
+        topic_name = message.msg_id.topic_name
+        tc = self._consumers.get(topic_name)
+        if tc is None:
+            raise UnrecoverableError(f"TopicConsumer not found for topic {topic_name}")
+        return await tc.send_extend_visibility(
+            message.request_id, message.msg_id, self._subscription, extension_ms
+        )
+
+    async def report_progress(
+        self,
+        message: DanubeApi_pb2.StreamMessage,
+        checkpoint: bytes,
+        extension_ms: int = 0,
+    ) -> DanubeApi_pb2.ReportProgressResponse:
+        """Report an incremental checkpoint (<= 64 KiB) and optionally extend visibility."""
+        topic_name = message.msg_id.topic_name
+        tc = self._consumers.get(topic_name)
+        if tc is None:
+            raise UnrecoverableError(f"TopicConsumer not found for topic {topic_name}")
+        return await tc.send_report_progress(
+            message.request_id, message.msg_id, self._subscription, checkpoint, extension_ms
+        )
+
+    async def cancel_task_tree(
+        self,
+        topic_name: str,
+        root_msg_id: str,
+        reason: Optional[str] = None,
+    ) -> DanubeApi_pb2.CancelTaskTreeResponse:
+        """Cancel all in-flight and queued tasks under root_msg_id on topic_name."""
+        tc = self._consumers.get(topic_name)
+        if tc is None:
+            raise UnrecoverableError(f"TopicConsumer not found for topic {topic_name}")
+        return await tc.send_cancel_task_tree(0, topic_name, root_msg_id, reason)
+
     async def close(self) -> None:
-        """Gracefully stop all receive tasks and background activities."""
+        """Gracefully stop all receive tasks, health checks, and deregister on broker."""
         self._shutdown.set()
-        for tc in self._consumers.values():
-            tc.stop()
         for task in self._tasks:
             task.cancel()
-        await asyncio.sleep(GRACEFUL_CLOSE_DELAY_SECS)
+        if self._tasks:
+            await asyncio.gather(*self._tasks, return_exceptions=True)
+            self._tasks.clear()
+        for tc in self._consumers.values():
+            tc.stop()
+            await tc.close_on_broker(timeout=2.0)
 
 
 async def _partition_receive_loop(
@@ -184,6 +243,21 @@ async def _partition_receive_loop(
                 await queue.put(message)
         except Exception as exc:
             logger.warning("error receiving message: %s", exc)
+            if shutdown.is_set():
+                return
+            if not consumer.stop_event.is_set():
+                if retry_manager.is_retryable(exc):
+                    attempts += 1
+                    if attempts > retry_manager.max_retries:
+                        try:
+                            await consumer.subscribe()
+                            attempts = 0
+                        except Exception:
+                            return
+                    else:
+                        await asyncio.sleep(retry_manager.calculate_backoff(attempts - 1))
+                else:
+                    return
 
         if shutdown.is_set():
             return
@@ -211,6 +285,7 @@ class ConsumerBuilder:
         self._subscription_type: SubType = SubType.SHARED
         self._options = ConsumerOptions()
         self._key_filters: list[str] = []
+        self._initial_position: InitialPosition = InitialPosition.LATEST
 
     def with_topic(self, topic: str) -> ConsumerBuilder:
         self._topic = topic
@@ -245,6 +320,11 @@ class ConsumerBuilder:
         self._key_filters.extend(patterns)
         return self
 
+    def with_initial_position(self, position: InitialPosition) -> ConsumerBuilder:
+        """Set where a new subscription starts reading messages (default LATEST)."""
+        self._initial_position = position
+        return self
+
     def build(self) -> Consumer:
         if not self._topic or not self._consumer_name or not self._subscription:
             raise ValueError("topic, consumer_name, and subscription are required")
@@ -257,4 +337,5 @@ class ConsumerBuilder:
             subscription_type=self._subscription_type,
             options=self._options,
             key_filters=self._key_filters,
+            initial_position=self._initial_position,
         )

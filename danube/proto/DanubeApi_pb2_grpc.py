@@ -5,7 +5,7 @@ import warnings
 
 from danube.proto import DanubeApi_pb2 as DanubeApi__pb2
 
-GRPC_GENERATED_VERSION = '1.78.0'
+GRPC_GENERATED_VERSION = '1.86.0'
 GRPC_VERSION = grpc.__version__
 _version_not_supported = False
 
@@ -25,7 +25,7 @@ if _version_not_supported:
     )
 
 
-class ProducerServiceStub(object):
+class ProducerServiceStub:
     """Missing associated documentation comment in .proto file."""
 
     def __init__(self, channel):
@@ -46,7 +46,7 @@ class ProducerServiceStub(object):
                 _registered_method=True)
 
 
-class ProducerServiceServicer(object):
+class ProducerServiceServicer:
     """Missing associated documentation comment in .proto file."""
 
     def CreateProducer(self, request, context):
@@ -84,7 +84,7 @@ def add_ProducerServiceServicer_to_server(servicer, server):
 
 
  # This class is part of an EXPERIMENTAL API.
-class ProducerService(object):
+class ProducerService:
     """Missing associated documentation comment in .proto file."""
 
     @staticmethod
@@ -142,7 +142,7 @@ class ProducerService(object):
             _registered_method=True)
 
 
-class ConsumerServiceStub(object):
+class ConsumerServiceStub:
     """============================================================================================
 
     """
@@ -173,9 +173,29 @@ class ConsumerServiceStub(object):
                 request_serializer=DanubeApi__pb2.NackRequest.SerializeToString,
                 response_deserializer=DanubeApi__pb2.NackResponse.FromString,
                 _registered_method=True)
+        self.ExtendVisibility = channel.unary_unary(
+                '/danube.ConsumerService/ExtendVisibility',
+                request_serializer=DanubeApi__pb2.ExtendVisibilityRequest.SerializeToString,
+                response_deserializer=DanubeApi__pb2.ExtendVisibilityResponse.FromString,
+                _registered_method=True)
+        self.ReportProgress = channel.unary_unary(
+                '/danube.ConsumerService/ReportProgress',
+                request_serializer=DanubeApi__pb2.ReportProgressRequest.SerializeToString,
+                response_deserializer=DanubeApi__pb2.ReportProgressResponse.FromString,
+                _registered_method=True)
+        self.CancelTaskTree = channel.unary_unary(
+                '/danube.ConsumerService/CancelTaskTree',
+                request_serializer=DanubeApi__pb2.CancelTaskTreeRequest.SerializeToString,
+                response_deserializer=DanubeApi__pb2.CancelTaskTreeResponse.FromString,
+                _registered_method=True)
+        self.CloseConsumer = channel.unary_unary(
+                '/danube.ConsumerService/CloseConsumer',
+                request_serializer=DanubeApi__pb2.CloseConsumerRequest.SerializeToString,
+                response_deserializer=DanubeApi__pb2.CloseConsumerResponse.FromString,
+                _registered_method=True)
 
 
-class ConsumerServiceServicer(object):
+class ConsumerServiceServicer:
     """============================================================================================
 
     """
@@ -208,6 +228,36 @@ class ConsumerServiceServicer(object):
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def ExtendVisibility(self, request, context):
+        """Extend the ack visibility deadline for a long-running task
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def ReportProgress(self, request, context):
+        """Report incremental progress checkpoint (<= 64 KiB) and extend visibility
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def CancelTaskTree(self, request, context):
+        """Cancel all in-flight and queued tasks under a root_msg_id
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def CloseConsumer(self, request, context):
+        """Close a consumer: the broker forgets it right away, so a fail-over standby or
+        a new exclusive consumer takes over without waiting for it to expire.
+        The subscription and its progress stay. Closing an unknown consumer is OK.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_ConsumerServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -231,6 +281,26 @@ def add_ConsumerServiceServicer_to_server(servicer, server):
                     request_deserializer=DanubeApi__pb2.NackRequest.FromString,
                     response_serializer=DanubeApi__pb2.NackResponse.SerializeToString,
             ),
+            'ExtendVisibility': grpc.unary_unary_rpc_method_handler(
+                    servicer.ExtendVisibility,
+                    request_deserializer=DanubeApi__pb2.ExtendVisibilityRequest.FromString,
+                    response_serializer=DanubeApi__pb2.ExtendVisibilityResponse.SerializeToString,
+            ),
+            'ReportProgress': grpc.unary_unary_rpc_method_handler(
+                    servicer.ReportProgress,
+                    request_deserializer=DanubeApi__pb2.ReportProgressRequest.FromString,
+                    response_serializer=DanubeApi__pb2.ReportProgressResponse.SerializeToString,
+            ),
+            'CancelTaskTree': grpc.unary_unary_rpc_method_handler(
+                    servicer.CancelTaskTree,
+                    request_deserializer=DanubeApi__pb2.CancelTaskTreeRequest.FromString,
+                    response_serializer=DanubeApi__pb2.CancelTaskTreeResponse.SerializeToString,
+            ),
+            'CloseConsumer': grpc.unary_unary_rpc_method_handler(
+                    servicer.CloseConsumer,
+                    request_deserializer=DanubeApi__pb2.CloseConsumerRequest.FromString,
+                    response_serializer=DanubeApi__pb2.CloseConsumerResponse.SerializeToString,
+            ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
             'danube.ConsumerService', rpc_method_handlers)
@@ -239,7 +309,7 @@ def add_ConsumerServiceServicer_to_server(servicer, server):
 
 
  # This class is part of an EXPERIMENTAL API.
-class ConsumerService(object):
+class ConsumerService:
     """============================================================================================
 
     """
@@ -352,8 +422,116 @@ class ConsumerService(object):
             metadata,
             _registered_method=True)
 
+    @staticmethod
+    def ExtendVisibility(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/danube.ConsumerService/ExtendVisibility',
+            DanubeApi__pb2.ExtendVisibilityRequest.SerializeToString,
+            DanubeApi__pb2.ExtendVisibilityResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
 
-class DiscoveryStub(object):
+    @staticmethod
+    def ReportProgress(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/danube.ConsumerService/ReportProgress',
+            DanubeApi__pb2.ReportProgressRequest.SerializeToString,
+            DanubeApi__pb2.ReportProgressResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def CancelTaskTree(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/danube.ConsumerService/CancelTaskTree',
+            DanubeApi__pb2.CancelTaskTreeRequest.SerializeToString,
+            DanubeApi__pb2.CancelTaskTreeResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def CloseConsumer(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/danube.ConsumerService/CloseConsumer',
+            DanubeApi__pb2.CloseConsumerRequest.SerializeToString,
+            DanubeApi__pb2.CloseConsumerResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+
+class DiscoveryStub:
     """============================================================================================
 
     """
@@ -376,7 +554,7 @@ class DiscoveryStub(object):
                 _registered_method=True)
 
 
-class DiscoveryServicer(object):
+class DiscoveryServicer:
     """============================================================================================
 
     """
@@ -418,7 +596,7 @@ def add_DiscoveryServicer_to_server(servicer, server):
 
 
  # This class is part of an EXPERIMENTAL API.
-class Discovery(object):
+class Discovery:
     """============================================================================================
 
     """
@@ -478,7 +656,7 @@ class Discovery(object):
             _registered_method=True)
 
 
-class HealthCheckStub(object):
+class HealthCheckStub:
     """============================================================================================
 
     """
@@ -496,7 +674,7 @@ class HealthCheckStub(object):
                 _registered_method=True)
 
 
-class HealthCheckServicer(object):
+class HealthCheckServicer:
     """============================================================================================
 
     """
@@ -523,7 +701,7 @@ def add_HealthCheckServicer_to_server(servicer, server):
 
 
  # This class is part of an EXPERIMENTAL API.
-class HealthCheck(object):
+class HealthCheck:
     """============================================================================================
 
     """
@@ -545,6 +723,89 @@ class HealthCheck(object):
             '/danube.HealthCheck/HealthCheck',
             DanubeApi__pb2.HealthCheckRequest.SerializeToString,
             DanubeApi__pb2.HealthCheckResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+
+class StorageServiceStub:
+    """============================================================================================
+
+    Service for external tooling (e.g., danube-iceberg) to discover durable storage segments.
+    """
+
+    def __init__(self, channel):
+        """Constructor.
+
+        Args:
+            channel: A grpc.Channel.
+        """
+        self.ListSegmentDescriptors = channel.unary_unary(
+                '/danube.StorageService/ListSegmentDescriptors',
+                request_serializer=DanubeApi__pb2.ListSegmentDescriptorsRequest.SerializeToString,
+                response_deserializer=DanubeApi__pb2.ListSegmentDescriptorsResponse.FromString,
+                _registered_method=True)
+
+
+class StorageServiceServicer:
+    """============================================================================================
+
+    Service for external tooling (e.g., danube-iceberg) to discover durable storage segments.
+    """
+
+    def ListSegmentDescriptors(self, request, context):
+        """Returns completed/sealed segment descriptors for a given topic.
+        Used by danube-iceberg to discover new segments for Parquet conversion.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+
+def add_StorageServiceServicer_to_server(servicer, server):
+    rpc_method_handlers = {
+            'ListSegmentDescriptors': grpc.unary_unary_rpc_method_handler(
+                    servicer.ListSegmentDescriptors,
+                    request_deserializer=DanubeApi__pb2.ListSegmentDescriptorsRequest.FromString,
+                    response_serializer=DanubeApi__pb2.ListSegmentDescriptorsResponse.SerializeToString,
+            ),
+    }
+    generic_handler = grpc.method_handlers_generic_handler(
+            'danube.StorageService', rpc_method_handlers)
+    server.add_generic_rpc_handlers((generic_handler,))
+    server.add_registered_method_handlers('danube.StorageService', rpc_method_handlers)
+
+
+ # This class is part of an EXPERIMENTAL API.
+class StorageService:
+    """============================================================================================
+
+    Service for external tooling (e.g., danube-iceberg) to discover durable storage segments.
+    """
+
+    @staticmethod
+    def ListSegmentDescriptors(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/danube.StorageService/ListSegmentDescriptors',
+            DanubeApi__pb2.ListSegmentDescriptorsRequest.SerializeToString,
+            DanubeApi__pb2.ListSegmentDescriptorsResponse.FromString,
             options,
             channel_credentials,
             insecure,
