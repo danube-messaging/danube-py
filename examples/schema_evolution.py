@@ -141,7 +141,7 @@ async def main():
     print("   Key takeaways:")
     print("   - Adding optional fields: Compatible (backward)")
     print("   - Adding required fields without default: Incompatible")
-    print("   - Compatibility mode: BACKWARD (default)")
+    print("   - Compatibility mode: backward (default)")
     print("   - Backward = new schema can read old data")
 
     print("\nSUCCESS: Schema evolution example completed!")

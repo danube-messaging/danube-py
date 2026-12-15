@@ -12,7 +12,7 @@ The Python async client library for interacting with Danube Messaging Broker pla
 - **Partitioned Topics** - Distribute messages across multiple partitions (auto-discovered or fixed via `with_partitions`)
 - **Reliable Dispatch** - Guaranteed message delivery with persistence (`with_reliable_dispatch()`)
 - **Request-Reply** - Built-in `client.request_reply(...)` helper using `x-danube-correlation-id` and `x-danube-reply-to`
-- **Schema Integration** - Type-safe messaging with automatic validation (Bytes, String, Number, Avro, JSON Schema, Protobuf)
+- **Schema Integration** - Type-safe messaging with automatic validation (Bytes, String, Number, Avro, JSON Schema)
 
 ### 📥 Consumer Capabilities
 
@@ -30,7 +30,7 @@ The Python async client library for interacting with Danube Messaging Broker pla
 
 ### 🔐 Schema Registry
 
-- **Schema Management** - Register, list (`list_subjects`), version, and retrieve schemas (JSON Schema, Avro, Protobuf)
+- **Schema Management** - Register, list (`list_subjects`), version, retrieve (`get_subject_version`) and delete (`delete_schema_version`, `delete_subject`: soft by default) schemas (JSON Schema, Avro)
 - **Compatibility Checking** - Validate schema evolution (Backward, Forward, Full, None modes)
 - **Type Safety** - Automatic validation against registered schemas
 - **Schema Evolution** - Safe schema updates with compatibility enforcement
@@ -217,7 +217,15 @@ producer = (
     .with_schema_subject("my-app-events")
     .build()
 )
+
+# Any version of a subject, soft-deleted ones included
+info = await schema_client.get_subject_version("my-app-events", 1)
+
+# Soft delete: hidden from listings and "latest", old messages stay decodable
+await schema_client.delete_schema_version("my-app-events", 1)
 ```
+
+Schema types and compatibility modes are lowercase on the wire (`json_schema`, `backward`). Avro payloads are raw Avro datums; the message carries the schema id and version.
 
 Browse the [examples directory](https://github.com/danube-messaging/danube-py/tree/main/examples) for complete working code:
 

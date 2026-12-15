@@ -8,3 +8,10 @@ class UnrecoverableError(DanubeError):
 
 class LookupError(DanubeError):
     """Topic lookup failed."""
+
+
+class SchemaError(DanubeError, ValueError):
+    """A schema reference or registration is invalid (never retried).
+
+    Also a ``ValueError``, so code written for earlier versions keeps working.
+    """

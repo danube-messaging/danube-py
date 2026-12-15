@@ -132,9 +132,9 @@ pip install jsonschema
 
 **Key Features**:
 - Avro schema registration
-- Structured event serialization
-- Schema evolution support
-- Strongly-typed data structures
+- Payloads are raw Avro datums (no container header or magic byte): the message carries the schema id and version
+- The consumer decodes each message with the exact version it was written with
+- Requires `fastavro`: `pip install fastavro`
 
 **Use Case**: High-performance applications requiring efficient serialization and schema evolution.
 
@@ -265,10 +265,11 @@ producer = (
 |------|-------------|----------|
 | `SchemaType.BYTES` | Raw binary data (no validation) | Simple messaging, custom formats |
 | `SchemaType.STRING` | UTF-8 text data | Plain text messages |
-| `SchemaType.NUMBER` | Numeric data (int, float, double) | Simple numeric values |
+| `SchemaType.NUMBER` | A number as UTF-8 decimal text, e.g. `21.5` | Simple numeric values |
 | `SchemaType.JSON_SCHEMA` | JSON with schema validation | Structured JSON data |
-| `SchemaType.AVRO` | Apache Avro binary format | High-performance, schema evolution |
-| `SchemaType.PROTOBUF` | Protocol Buffers | Cross-language compatibility |
+| `SchemaType.AVRO` | Apache Avro, payloads are raw datums | High-performance, schema evolution |
+
+`BYTES`, `STRING` and `NUMBER` take no schema data; `JSON_SCHEMA` and `AVRO` need it.
 
 ---
 

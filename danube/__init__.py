@@ -26,7 +26,7 @@ from danube.consumer import (
     SubType,
 )
 from danube.dispatch_strategy import DispatchStrategy
-from danube.errors import DanubeError, UnrecoverableError, LookupError
+from danube.errors import DanubeError, UnrecoverableError, LookupError, SchemaError
 from danube.producer import Producer, ProducerBuilder, ProducerOptions
 from danube.schema import CompatibilityMode, SchemaInfo, SchemaType, SubjectSummary
 from danube.schema_registry_client import SchemaRegistryClient
@@ -52,6 +52,7 @@ __all__ = [
     "DanubeError",
     "UnrecoverableError",
     "LookupError",
+    "SchemaError",
     "ATTR_CORRELATION_ID",
     "ATTR_REPLY_TO",
     "ATTR_PARENT_MSG_ID",

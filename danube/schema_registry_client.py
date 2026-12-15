@@ -38,6 +38,15 @@ class SchemaRegistryClient:
         resp = await stub.GetSchema(request, metadata=metadata)
         return _schema_info_from_proto(resp)
 
+    async def get_subject_version(self, subject: str, version: int) -> SchemaInfo:
+        """Get a specific version of a subject (soft-deleted versions included)."""
+        metadata, stub = await self._prepare(self._uri)
+        request = SchemaRegistry_pb2.GetSchemaRequest(
+            schema_id=0, version=version, subject=subject
+        )
+        resp = await stub.GetSchema(request, metadata=metadata)
+        return _schema_info_from_proto(resp)
+
     async def get_latest_schema(self, subject: str) -> SchemaInfo:
         metadata, stub = await self._prepare(self._uri)
         resp = await stub.GetLatestSchema(
@@ -83,12 +92,48 @@ class SchemaRegistryClient:
         )
         return resp.success, resp.message
 
-    async def delete_schema_version(self, subject: str, version: int) -> tuple[bool, str]:
+    async def delete_schema_version(
+        self,
+        subject: str,
+        version: int,
+        permanent: bool = False,
+        force: bool = False,
+    ) -> tuple[bool, str]:
+        """Delete one version of a subject.
+
+        A soft delete (the default) hides the version from listings and from
+        "latest"; messages already written with it stay decodable. ``force`` allows a
+        permanent delete of the last version while topics or edges use the subject.
+        """
         metadata, stub = await self._prepare(self._uri)
         resp = await stub.DeleteSchemaVersion(
             SchemaRegistry_pb2.DeleteSchemaVersionRequest(
                 subject=subject,
                 version=version,
+                permanent=permanent,
+                force=force,
+            ),
+            metadata=metadata,
+        )
+        return resp.success, resp.message
+
+    async def delete_subject(
+        self,
+        subject: str,
+        permanent: bool = False,
+        force: bool = False,
+    ) -> tuple[bool, str]:
+        """Delete every version of a subject (see ``delete_schema_version``).
+
+        A permanent delete also removes the subject's schema id, and is refused while
+        topics or edges use the subject unless ``force`` is set.
+        """
+        metadata, stub = await self._prepare(self._uri)
+        resp = await stub.DeleteSubject(
+            SchemaRegistry_pb2.DeleteSubjectRequest(
+                subject=subject,
+                permanent=permanent,
+                force=force,
             ),
             metadata=metadata,
         )
@@ -101,6 +146,7 @@ class SchemaRegistryClient:
         validation_policy: str = "none",
         enable_payload_validation: bool = False,
     ) -> tuple[bool, str]:
+        """Bind a topic to a subject. ``validation_policy``: none, warn or enforce."""
         metadata, stub = await self._prepare(self._uri)
         resp = await stub.ConfigureTopicSchema(
             SchemaRegistry_pb2.ConfigureTopicSchemaRequest(
@@ -138,7 +184,7 @@ class SchemaRegistryClient:
         )
 
     async def list_subjects(self) -> list[SubjectSummary]:
-        """List all registered schema subjects in the registry."""
+        """List subjects that have at least one active version."""
         metadata, stub = await self._prepare(self._uri)
         resp = await stub.ListSubjects(
             SchemaRegistry_pb2.ListSubjectsRequest(),
@@ -174,6 +220,7 @@ class SchemaRegistrationBuilder:
         return self
 
     def with_schema_data(self, data: bytes) -> SchemaRegistrationBuilder:
+        """The schema text (JSON Schema or Avro JSON). Not used for string, number and bytes."""
         self._schema_data = data
         return self
 
@@ -192,8 +239,10 @@ class SchemaRegistrationBuilder:
     async def execute(self) -> int:
         if self._schema_type is None:
             raise ValueError("schema type is required")
-        if not self._schema_data:
-            raise ValueError("schema data is required")
+        if self._schema_type.has_definition() and not self._schema_data:
+            raise ValueError(f"a {self._schema_type.as_string()} schema needs schema data")
+        if not self._schema_type.has_definition() and self._schema_data:
+            raise ValueError(f"a {self._schema_type.as_string()} schema takes no schema data")
 
         created_by = self._created_by or "danube-py"
         metadata, stub = await self._client._prepare(self._client._uri)

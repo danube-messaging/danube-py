@@ -1,12 +1,20 @@
 """Avro schema producer example.
 
-Registers an Avro schema in the schema registry, then produces
-JSON-serialized messages referencing that schema.
+Registers an Avro schema in the schema registry, then produces messages
+encoded as raw Avro datums referencing that schema.
+
+Requires: pip install fastavro
 """
 
 import asyncio
+import io
 import json
 import time
+
+try:
+    import fastavro
+except ImportError:
+    raise SystemExit("This example requires fastavro: pip install fastavro")
 
 from danube import DanubeClientBuilder, SchemaType
 
@@ -35,6 +43,7 @@ async def main():
     })
 
     schema_client = client.schema()
+    parsed_schema = fastavro.parse_schema(json.loads(avro_schema))
 
     # Register the schema and get schema ID
     schema_id = await (
@@ -68,8 +77,11 @@ async def main():
                 "metadata": f"session_id_{i}" if i % 2 == 0 else None,
             }
 
-            # Serialize to JSON bytes
-            avro_data = json.dumps(event).encode()
+            # Encode as a raw Avro datum: Danube carries the schema id and version in
+            # the message, so the payload has no container header or magic byte.
+            buf = io.BytesIO()
+            fastavro.schemaless_writer(buf, parsed_schema, event)
+            avro_data = buf.getvalue()
 
             try:
                 message_id = await producer.send(avro_data)

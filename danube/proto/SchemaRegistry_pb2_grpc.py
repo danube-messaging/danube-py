@@ -65,6 +65,11 @@ class SchemaRegistryStub:
                 request_serializer=SchemaRegistry__pb2.DeleteSchemaVersionRequest.SerializeToString,
                 response_deserializer=SchemaRegistry__pb2.DeleteSchemaVersionResponse.FromString,
                 _registered_method=True)
+        self.DeleteSubject = channel.unary_unary(
+                '/danube_schema.SchemaRegistry/DeleteSubject',
+                request_serializer=SchemaRegistry__pb2.DeleteSubjectRequest.SerializeToString,
+                response_deserializer=SchemaRegistry__pb2.DeleteSubjectResponse.FromString,
+                _registered_method=True)
         self.SetCompatibilityMode = channel.unary_unary(
                 '/danube_schema.SchemaRegistry/SetCompatibilityMode',
                 request_serializer=SchemaRegistry__pb2.SetCompatibilityModeRequest.SerializeToString,
@@ -132,7 +137,14 @@ class SchemaRegistryServicer:
         raise NotImplementedError('Method not implemented!')
 
     def DeleteSchemaVersion(self, request, context):
-        """Delete a specific schema version
+        """Delete a schema version: soft by default (hidden, still readable by id + version)
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def DeleteSubject(self, request, context):
+        """Delete every version of a subject: soft by default, permanent removes its schema id
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -208,6 +220,11 @@ def add_SchemaRegistryServicer_to_server(servicer, server):
                     servicer.DeleteSchemaVersion,
                     request_deserializer=SchemaRegistry__pb2.DeleteSchemaVersionRequest.FromString,
                     response_serializer=SchemaRegistry__pb2.DeleteSchemaVersionResponse.SerializeToString,
+            ),
+            'DeleteSubject': grpc.unary_unary_rpc_method_handler(
+                    servicer.DeleteSubject,
+                    request_deserializer=SchemaRegistry__pb2.DeleteSubjectRequest.FromString,
+                    response_serializer=SchemaRegistry__pb2.DeleteSubjectResponse.SerializeToString,
             ),
             'SetCompatibilityMode': grpc.unary_unary_rpc_method_handler(
                     servicer.SetCompatibilityMode,
@@ -398,6 +415,33 @@ class SchemaRegistry:
             '/danube_schema.SchemaRegistry/DeleteSchemaVersion',
             SchemaRegistry__pb2.DeleteSchemaVersionRequest.SerializeToString,
             SchemaRegistry__pb2.DeleteSchemaVersionResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def DeleteSubject(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/danube_schema.SchemaRegistry/DeleteSubject',
+            SchemaRegistry__pb2.DeleteSubjectRequest.SerializeToString,
+            SchemaRegistry__pb2.DeleteSubjectResponse.FromString,
             options,
             channel_credentials,
             insecure,
