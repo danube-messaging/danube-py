@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Optional
 import grpc
 
 from danube.dispatch_strategy import DispatchStrategy
-from danube.errors import UnrecoverableError
+from danube.errors import SchemaError, UnrecoverableError
 from danube.proto import DanubeApi_pb2, DanubeApi_pb2_grpc
 from danube.retry_manager import RetryManager, insert_proxy_header
 
@@ -77,6 +77,11 @@ class TopicProducer:
             await asyncio.sleep(backoff)
 
     async def _try_create(self) -> int:
+        # Resolve the schema first: an unknown subject or version fails here,
+        # before a producer is registered on the broker.
+        if self.schema_ref is not None:
+            self.schema_id, self.schema_version = await self._resolve_schema_metadata()
+
         await self._connect()
 
         request = DanubeApi_pb2.ProducerRequest(
@@ -113,11 +118,6 @@ class TopicProducer:
             self.producer_id,
             self.stop_event,
         )
-
-        if self.schema_ref is not None:
-            schema_id, schema_version = await self._resolve_schema_metadata()
-            self.schema_id = schema_id
-            self.schema_version = schema_version
 
         return self.producer_id
 
@@ -182,15 +182,24 @@ class TopicProducer:
         ref = self.schema_ref
 
         if ref is None:
-            raise ValueError("schema reference is None")
+            raise SchemaError("schema reference is None")
 
         version_ref = ref.WhichOneof("version_ref")
+
+        # Versions start at 1: a zero version is a caller bug, caught before any RPC.
+        if (version_ref == "pinned_version" and ref.pinned_version == 0) or (
+            version_ref == "min_version" and ref.min_version == 0
+        ):
+            raise SchemaError(
+                f"schema version 0 is not valid for subject '{ref.subject}'; versions start at 1"
+            )
 
         if version_ref == "pinned_version":
             latest = await schema_client.get_latest_schema(ref.subject)
             if ref.pinned_version > latest.version:
-                raise ValueError(
-                    f"pinned version {ref.pinned_version} does not exist for subject {ref.subject}"
+                raise SchemaError(
+                    f"pinned version {ref.pinned_version} does not exist for subject "
+                    f"'{ref.subject}'; latest version is {latest.version}"
                 )
             if ref.pinned_version == latest.version:
                 return latest.schema_id, latest.version
@@ -200,9 +209,9 @@ class TopicProducer:
         elif version_ref == "min_version":
             latest = await schema_client.get_latest_schema(ref.subject)
             if latest.version < ref.min_version:
-                raise ValueError(
-                    f"latest version {latest.version} does not meet minimum {ref.min_version} "
-                    f"for subject {ref.subject}"
+                raise SchemaError(
+                    f"latest version {latest.version} does not meet minimum version "
+                    f"requirement {ref.min_version} for subject '{ref.subject}'"
                 )
             return latest.schema_id, latest.version
 
